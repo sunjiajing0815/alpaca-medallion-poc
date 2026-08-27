@@ -1,0 +1,32 @@
+resources:
+  pipelines:
+    medallion:
+      name: alpaca-medallion-${bundle.target}
+      catalog: ${var.catalog}
+      schema: ${var.schema}
+      serverless: true
+      # Not continuous: the pipeline is triggered by the hourly job so ingest
+      # and transform stay in lockstep and there is one place to look when a
+      # run is late.
+      continuous: false
+      development: ${bundle.target == "dev"}
+      photon: true
+
+      libraries:
+        - glob:
+            include: src/pipeline/**
+        - glob:
+            include: src/common/**
+
+      configuration:
+        poc.catalog: ${var.catalog}
+        poc.schema: ${var.schema}
+        poc.volume: ${var.volume}
+        poc.inception_equity: "100000"
+
+      notifications:
+        - email_recipients:
+            - ${var.notification_email}
+          alerts:
+            - on-update-failure
+            - on-flow-failure

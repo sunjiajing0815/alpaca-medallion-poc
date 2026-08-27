@@ -1,0 +1,56 @@
+bundle:
+  name: alpaca-medallion-poc
+
+variables:
+  catalog:
+    description: Unity Catalog catalog holding the POC tables.
+    default: trading_poc
+  schema:
+    description: Schema for bronze/silver/gold tables and the landing volume.
+    default: paper_account
+  volume:
+    description: UC volume the ingest task writes raw NDJSON into.
+    default: landing
+  secret_scope:
+    description: Secret scope holding api_key_id / api_secret_key.
+    default: alpaca
+  warehouse_id:
+    description: SQL warehouse that backs the AI/BI dashboard.
+    default: ""
+  notification_email:
+    description: Where job failures go.
+    default: sunjiajing0815@gmail.com
+  service_principal:
+    description: Service principal the prod job runs as (prod target only).
+    default: ""
+
+include:
+  - resources/*.yml
+
+targets:
+  # ---------------------------------------------------------------- dev
+  # Everything is prefixed with the developer's name by the bundle, the
+  # pipeline runs in development mode (cluster stays warm, no full refresh
+  # on every run), and the schedule is PAUSED so a deploy never starts
+  # hitting Alpaca on its own.
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://<your-workspace>.cloud.databricks.com
+    variables:
+      catalog: trading_poc_dev
+
+  # ---------------------------------------------------------------- prod
+  prod:
+    mode: production
+    workspace:
+      host: https://<your-workspace>.cloud.databricks.com
+      root_path: /Shared/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: trading_poc
+    run_as:
+      service_principal_name: ${var.service_principal}
+    permissions:
+      - level: CAN_VIEW
+        group_name: users

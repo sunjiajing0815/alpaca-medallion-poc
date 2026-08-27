@@ -1,0 +1,120 @@
+resources:
+  jobs:
+    hourly_refresh:
+      name: alpaca-hourly-refresh-${bundle.target}
+
+      # :07 past every hour. Deliberately not :00 -- Alpaca's hourly bar for
+      # the hour just ended is not always published on the minute, and starting
+      # a few minutes late costs nothing while starting early costs a bar.
+      # Quartz syntax: sec min hour day-of-month month day-of-week
+      schedule:
+        quartz_cron_expression: "0 7 * * * ?"
+        timezone_id: America/New_York
+        pause_status: ${bundle.target == "dev" && "PAUSED" || "UNPAUSED"}
+
+      # Two runs must never overlap: the second would land a duplicate
+      # snapshot_ts and race the pipeline's checkpoint.
+      max_concurrent_runs: 1
+
+      queue:
+        enabled: true
+
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+
+      tasks:
+        # ---------------------------------------------------------- 1. ingest
+        - task_key: ingest_alpaca
+          description: Pull account, positions, orders and hourly bars to the landing volume.
+          environment_key: default
+          spark_python_task:
+            python_file: ../src/ingest/fetch_alpaca.py
+          max_retries: 3
+          min_retry_interval_millis: 60000
+          retry_on_timeout: true
+          timeout_seconds: 600
+
+        # ------------------------------------------------- 2. medallion build
+        - task_key: build_medallion
+          description: Bronze -> silver -> gold via the Lakeflow declarative pipeline.
+          depends_on:
+            - task_key: ingest_alpaca
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.medallion.id}
+            full_refresh: false
+
+        # --------------------------------------------------- 3. freshness gate
+        - task_key: verify_gold
+          description: >-
+            Fail the run if gold did not actually advance. A pipeline that
+            "succeeds" while writing nothing is the failure mode that silently
+            rots a dashboard, so it gets its own explicit check.
+          depends_on:
+            - task_key: build_medallion
+          spark_python_task:
+            python_file: ../src/ingest/verify_freshness.py
+            parameters:
+              - "--max-age-minutes"
+              - "90"
+          environment_key: default
+
+      environments:
+        - environment_key: default
+          spec:
+            client: "3"
+            dependencies:
+              - requests>=2.31.0
+
+      email_notifications:
+        on_failure:
+          - ${var.notification_email}
+        # No on_success mail: an hourly job that mails on success trains you to
+        # ignore its mail.
+        no_alert_for_skipped_runs: true
+
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: 900
+
+    # ------------------------------------------------------------------------
+    # Weekly card refresh. The gold tables already hold every week; this job
+    # exists so the Friday-close snapshot is guaranteed to be taken after the
+    # market has actually closed, and so the dashboard is re-rendered once a
+    # week for the weekly post.
+    weekly_summary:
+      name: alpaca-weekly-summary-${bundle.target}
+      schedule:
+        quartz_cron_expression: "0 30 16 ? * FRI"
+        timezone_id: America/New_York
+        pause_status: ${bundle.target == "dev" && "PAUSED" || "UNPAUSED"}
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: final_snapshot
+          spark_python_task:
+            python_file: ../src/ingest/fetch_alpaca.py
+          environment_key: default
+        - task_key: build_medallion
+          depends_on:
+            - task_key: final_snapshot
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.medallion.id}
+        - task_key: refresh_dashboard
+          depends_on:
+            - task_key: build_medallion
+          dashboard_task:
+            dashboard_id: ${resources.dashboards.paper_account_summary.id}
+            warehouse_id: ${var.warehouse_id}
+      environments:
+        - environment_key: default
+          spec:
+            client: "3"
+            dependencies:
+              - requests>=2.31.0
+      email_notifications:
+        on_failure:
+          - ${var.notification_email}

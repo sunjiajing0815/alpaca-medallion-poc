@@ -1,0 +1,13 @@
+resources:
+  dashboards:
+    paper_account_summary:
+      display_name: Paper Account Summary (${bundle.target})
+      file_path: ../dashboards/paper_account_summary.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      # Datasets in the .lvdash.json are written unqualified (FROM gold_...)
+      # so the same file deploys against dev and prod catalogs unchanged.
+      parent_path: /Shared/alpaca-medallion-poc
+      embed_credentials: false
+      permissions:
+        - level: CAN_READ
+          user_name: ${var.notification_email}

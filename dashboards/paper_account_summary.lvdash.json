@@ -1,0 +1,538 @@
+{
+  "datasets": [
+    {
+      "name": "ds_week_latest",
+      "displayName": "Latest week card",
+      "queryLines": [
+        "SELECT\n",
+        "  week_no,\n",
+        "  week_start,\n",
+        "  week_end,\n",
+        "  close_snapshot_ts,\n",
+        "  equity_close,\n",
+        "  wow_abs,\n",
+        "  wow_pct,\n",
+        "  since_inception_abs,\n",
+        "  since_inception_pct,\n",
+        "  realized_pnl_cumulative,\n",
+        "  invested_pct,\n",
+        "  cash_pct,\n",
+        "  in_band_count,\n",
+        "  target_count,\n",
+        "  in_band_prev_week,\n",
+        "  concat(cast(in_band_count AS string), '/', cast(target_count AS string)) AS band_coverage\n",
+        "FROM gold_weekly_summary\n",
+        "QUALIFY row_number() OVER (ORDER BY week_start DESC) = 1"
+      ]
+    },
+    {
+      "name": "ds_week_history",
+      "displayName": "Weekly history",
+      "queryLines": [
+        "SELECT\n",
+        "  week_no,\n",
+        "  week_start,\n",
+        "  equity_close,\n",
+        "  wow_abs,\n",
+        "  wow_pct,\n",
+        "  in_band_count,\n",
+        "  target_count,\n",
+        "  invested_pct,\n",
+        "  cash_pct\n",
+        "FROM gold_weekly_summary\n",
+        "ORDER BY week_start"
+      ]
+    },
+    {
+      "name": "ds_equity_curve",
+      "displayName": "Hourly equity curve",
+      "queryLines": [
+        "SELECT\n",
+        "  snapshot_ts,\n",
+        "  equity,\n",
+        "  cash,\n",
+        "  position_market_value,\n",
+        "  invested_pct\n",
+        "FROM gold_portfolio_hourly\n",
+        "WHERE snapshot_ts >= current_timestamp() - INTERVAL 90 DAYS\n",
+        "ORDER BY snapshot_ts"
+      ]
+    },
+    {
+      "name": "ds_allocation_latest",
+      "displayName": "Current vs target allocation",
+      "queryLines": [
+        "SELECT\n",
+        "  display_symbol,\n",
+        "  symbol,\n",
+        "  sleeve,\n",
+        "  weight_pct,\n",
+        "  target_pct,\n",
+        "  band_floor_pct,\n",
+        "  band_ceiling_pct,\n",
+        "  drift_pp,\n",
+        "  band_status,\n",
+        "  in_band,\n",
+        "  market_value,\n",
+        "  unrealized_pl,\n",
+        "  snapshot_ts\n",
+        "FROM gold_allocation_latest\n",
+        "WHERE target_pct IS NOT NULL\n",
+        "ORDER BY drift_pp ASC"
+      ]
+    },
+    {
+      "name": "ds_allocation_long",
+      "displayName": "Weight and target as one measure (grouped bars)",
+      "queryLines": [
+        "SELECT display_symbol, 'Current' AS series, weight_pct AS pct, drift_pp\n",
+        "FROM gold_allocation_latest WHERE target_pct IS NOT NULL\n",
+        "UNION ALL\n",
+        "SELECT display_symbol, 'Target' AS series, target_pct AS pct, drift_pp\n",
+        "FROM gold_allocation_latest WHERE target_pct IS NOT NULL"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "page_summary",
+      "displayName": "Weekly Summary",
+      "layout": [
+        {
+          "widget": {
+            "name": "w_title",
+            "textbox_spec": "# Paper Account · Weekly Summary\nAlpaca paper account · not real money · personal record only. Figures are the last snapshot on or before Friday's close."
+          },
+          "position": { "x": 0, "y": 0, "width": 6, "height": 2 }
+        },
+        {
+          "widget": {
+            "name": "w_equity",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_week_latest",
+                  "fields": [{ "name": "equity_close", "expression": "`equity_close`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "equity_close",
+                  "displayName": "Equity",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": { "type": "exact", "places": 0 }
+                  }
+                }
+              },
+              "frame": { "showTitle": true, "title": "Equity" }
+            }
+          },
+          "position": { "x": 0, "y": 2, "width": 2, "height": 4 }
+        },
+        {
+          "widget": {
+            "name": "w_wow",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_week_latest",
+                  "fields": [
+                    { "name": "wow_abs", "expression": "`wow_abs`" },
+                    { "name": "wow_pct", "expression": "`wow_pct`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "wow_abs",
+                  "displayName": "Week over week",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": { "type": "exact", "places": 0 }
+                  }
+                },
+                "target": { "fieldName": "wow_pct", "displayName": "WoW %" }
+              },
+              "frame": { "showTitle": true, "title": "Week over week" }
+            }
+          },
+          "position": { "x": 2, "y": 2, "width": 2, "height": 4 }
+        },
+        {
+          "widget": {
+            "name": "w_since_day0",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_week_latest",
+                  "fields": [
+                    { "name": "since_inception_abs", "expression": "`since_inception_abs`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "since_inception_abs",
+                  "displayName": "Since Day 0",
+                  "format": {
+                    "type": "number-currency",
+                    "currencyCode": "USD",
+                    "decimalPlaces": { "type": "exact", "places": 0 }
+                  }
+                }
+              },
+              "frame": { "showTitle": true, "title": "Since Day 0" }
+            }
+          },
+          "position": { "x": 4, "y": 2, "width": 2, "height": 4 }
+        },
+        {
+          "widget": {
+            "name": "w_invested",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_week_latest",
+                  "fields": [{ "name": "invested_pct", "expression": "`invested_pct`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "invested_pct",
+                  "displayName": "Invested %",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": { "type": "exact", "places": 0 }
+                  }
+                }
+              },
+              "frame": { "showTitle": true, "title": "Invested" }
+            }
+          },
+          "position": { "x": 0, "y": 6, "width": 2, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "w_cash",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_week_latest",
+                  "fields": [{ "name": "cash_pct", "expression": "`cash_pct`" }],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "cash_pct",
+                  "displayName": "Cash %",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": { "type": "exact", "places": 0 }
+                  }
+                }
+              },
+              "frame": { "showTitle": true, "title": "Cash" }
+            }
+          },
+          "position": { "x": 2, "y": 6, "width": 2, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "w_band_coverage",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_week_latest",
+                  "fields": [
+                    { "name": "in_band_count", "expression": "`in_band_count`" },
+                    { "name": "target_count", "expression": "`target_count`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": { "fieldName": "in_band_count", "displayName": "In band" },
+                "target": { "fieldName": "target_count", "displayName": "of targets" }
+              },
+              "frame": { "showTitle": true, "title": "Holdings inside their band" }
+            }
+          },
+          "position": { "x": 4, "y": 6, "width": 2, "height": 3 }
+        },
+        {
+          "widget": {
+            "name": "w_equity_curve",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_equity_curve",
+                  "fields": [
+                    { "name": "snapshot_ts", "expression": "`snapshot_ts`" },
+                    { "name": "equity", "expression": "`equity`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "snapshot_ts",
+                  "scale": { "type": "temporal" },
+                  "displayName": "Snapshot"
+                },
+                "y": {
+                  "fieldName": "equity",
+                  "scale": { "type": "quantitative" },
+                  "displayName": "Equity (USD)"
+                }
+              },
+              "frame": { "showTitle": true, "title": "Equity curve · hourly snapshots, last 90 days" }
+            }
+          },
+          "position": { "x": 0, "y": 9, "width": 6, "height": 7 }
+        },
+        {
+          "widget": {
+            "name": "w_wow_history",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_week_history",
+                  "fields": [
+                    { "name": "week_no", "expression": "`week_no`" },
+                    { "name": "wow_abs", "expression": "`wow_abs`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "week_no",
+                  "scale": { "type": "categorical" },
+                  "displayName": "Week"
+                },
+                "y": {
+                  "fieldName": "wow_abs",
+                  "scale": { "type": "quantitative" },
+                  "displayName": "Change vs prior week (USD)"
+                }
+              },
+              "frame": { "showTitle": true, "title": "Week-over-week change" }
+            }
+          },
+          "position": { "x": 0, "y": 16, "width": 6, "height": 6 }
+        }
+      ]
+    },
+    {
+      "name": "page_allocation",
+      "displayName": "Allocation vs Target",
+      "layout": [
+        {
+          "widget": {
+            "name": "w_alloc_title",
+            "textbox_spec": "# Current vs Target Allocation\nA holding is **in band** when it is within `max(1.25pp, 15% of target)` of its target weight — so a 5% target gets ±1.25pp and a 25% target gets ±3.75pp. Bands are derived from `conf/targets.json`, never hand-typed."
+          },
+          "position": { "x": 0, "y": 0, "width": 6, "height": 2 }
+        },
+        {
+          "widget": {
+            "name": "w_alloc_bars",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_allocation_long",
+                  "fields": [
+                    { "name": "display_symbol", "expression": "`display_symbol`" },
+                    { "name": "pct", "expression": "`pct`" },
+                    { "name": "series", "expression": "`series`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "pct",
+                  "scale": { "type": "quantitative" },
+                  "displayName": "Weight (%)"
+                },
+                "y": {
+                  "fieldName": "display_symbol",
+                  "scale": { "type": "categorical" },
+                  "displayName": "Holding"
+                },
+                "color": {
+                  "fieldName": "series",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      { "value": "Current", "color": "#2a78d6" },
+                      { "value": "Target", "color": "#8b8a85" }
+                    ]
+                  },
+                  "displayName": "Series"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Current weight vs target"
+              }
+            }
+          },
+          "position": { "x": 0, "y": 2, "width": 3, "height": 10 }
+        },
+        {
+          "widget": {
+            "name": "w_drift",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_allocation_latest",
+                  "fields": [
+                    { "name": "display_symbol", "expression": "`display_symbol`" },
+                    { "name": "drift_pp", "expression": "`drift_pp`" },
+                    { "name": "band_status", "expression": "`band_status`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "drift_pp",
+                  "scale": { "type": "quantitative" },
+                  "displayName": "Distance from target (pp)"
+                },
+                "y": {
+                  "fieldName": "display_symbol",
+                  "scale": { "type": "categorical" },
+                  "displayName": "Holding"
+                },
+                "color": {
+                  "fieldName": "band_status",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      { "value": "in_band", "color": "#0ca30c" },
+                      { "value": "under", "color": "#d03b3b" },
+                      { "value": "over", "color": "#fab219" },
+                      { "value": "off_policy", "color": "#8b8a85" }
+                    ]
+                  },
+                  "displayName": "Band status"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Drift from target · negative = underweight"
+              }
+            }
+          },
+          "position": { "x": 3, "y": 2, "width": 3, "height": 10 }
+        },
+        {
+          "widget": {
+            "name": "w_alloc_table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_allocation_latest",
+                  "fields": [
+                    { "name": "display_symbol", "expression": "`display_symbol`" },
+                    { "name": "sleeve", "expression": "`sleeve`" },
+                    { "name": "weight_pct", "expression": "`weight_pct`" },
+                    { "name": "target_pct", "expression": "`target_pct`" },
+                    { "name": "band_floor_pct", "expression": "`band_floor_pct`" },
+                    { "name": "band_ceiling_pct", "expression": "`band_ceiling_pct`" },
+                    { "name": "drift_pp", "expression": "`drift_pp`" },
+                    { "name": "band_status", "expression": "`band_status`" },
+                    { "name": "market_value", "expression": "`market_value`" },
+                    { "name": "unrealized_pl", "expression": "`unrealized_pl`" }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 1,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  { "fieldName": "display_symbol", "displayName": "Symbol", "type": "string" },
+                  { "fieldName": "sleeve", "displayName": "Sleeve", "type": "string" },
+                  { "fieldName": "weight_pct", "displayName": "Weight %", "type": "float" },
+                  { "fieldName": "target_pct", "displayName": "Target %", "type": "float" },
+                  { "fieldName": "band_floor_pct", "displayName": "Floor %", "type": "float" },
+                  { "fieldName": "band_ceiling_pct", "displayName": "Ceiling %", "type": "float" },
+                  { "fieldName": "drift_pp", "displayName": "Drift pp", "type": "float" },
+                  { "fieldName": "band_status", "displayName": "Status", "type": "string" },
+                  { "fieldName": "market_value", "displayName": "Market value", "type": "float" },
+                  { "fieldName": "unrealized_pl", "displayName": "Unrealized PnL", "type": "float" }
+                ]
+              },
+              "frame": { "showTitle": true, "title": "Holdings detail" }
+            }
+          },
+          "position": { "x": 0, "y": 12, "width": 6, "height": 8 }
+        }
+      ]
+    }
+  ]
+}

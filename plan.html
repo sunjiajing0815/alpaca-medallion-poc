@@ -1,0 +1,1038 @@
+<title>Alpaca Medallion Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+
+<style>
+  :root {
+    --ground:      #f6f7fa;
+    --surface:     #ffffff;
+    --surface-alt: #eef1f6;
+    --ink:         #12161c;
+    --ink-2:       #414b58;
+    --ink-3:       #6d7784;
+    --rule:        #dde2ea;
+    --rule-strong: #c3cad6;
+    --accent:      #2b4acb;
+    --accent-soft: #e6eaff;
+    --bronze:      #a4643a;
+    --silver:      #6f7a88;
+    --gold:        #9a6f0c;
+    --good:        #0a7d0a;
+    --bad:         #c02f2f;
+    --shadow:      0 1px 2px rgba(18, 22, 28, .05), 0 8px 24px -16px rgba(18, 22, 28, .28);
+
+    --f-head: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --f-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --f-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --measure: 68ch;
+    --pad: clamp(1.15rem, 4vw, 2.5rem);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground:      #0e1116;
+      --surface:     #161a21;
+      --surface-alt: #1c222b;
+      --ink:         #e9ecf2;
+      --ink-2:       #b4bcc8;
+      --ink-3:       #8b95a3;
+      --rule:        #262d38;
+      --rule-strong: #384252;
+      --accent:      #8aa0ff;
+      --accent-soft: #1c2340;
+      --bronze:      #d08a58;
+      --silver:      #a6b1c0;
+      --gold:        #dcab35;
+      --good:        #4ec24e;
+      --bad:         #ef7070;
+      --shadow:      0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -16px rgba(0, 0, 0, .8);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --ground:      #0e1116;
+    --surface:     #161a21;
+    --surface-alt: #1c222b;
+    --ink:         #e9ecf2;
+    --ink-2:       #b4bcc8;
+    --ink-3:       #8b95a3;
+    --rule:        #262d38;
+    --rule-strong: #384252;
+    --accent:      #8aa0ff;
+    --accent-soft: #1c2340;
+    --bronze:      #d08a58;
+    --silver:      #a6b1c0;
+    --gold:        #dcab35;
+    --good:        #4ec24e;
+    --bad:         #ef7070;
+    --shadow:      0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px -16px rgba(0, 0, 0, .8);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: clamp(2rem, 6vw, 4.5rem) var(--pad) 5rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  @media (min-width: 1080px) {
+    .page { grid-template-columns: 200px minmax(0, 1fr); column-gap: 3.5rem; }
+    .masthead, .body { grid-column: 2; }
+    .rail { grid-column: 1; grid-row: 1 / span 2; }
+  }
+
+  /* ---------------------------------------------------------- masthead */
+  .masthead { border-bottom: 2px solid var(--ink); padding-bottom: 1.6rem; margin-bottom: 2.6rem; }
+
+  .eyebrow {
+    font-family: var(--f-mono);
+    font-size: .7rem;
+    font-weight: 500;
+    letter-spacing: .13em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 0 0 .9rem;
+  }
+
+  h1 {
+    font-family: var(--f-head);
+    font-weight: 700;
+    font-size: clamp(2rem, 5.2vw, 2.9rem);
+    line-height: 1.08;
+    letter-spacing: -.022em;
+    margin: 0 0 .7rem;
+    text-wrap: balance;
+  }
+
+  .standfirst {
+    font-size: 1.12rem;
+    color: var(--ink-2);
+    max-width: var(--measure);
+    margin: 0 0 1.4rem;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem .55rem;
+    font-family: var(--f-mono);
+    font-size: .72rem;
+  }
+
+  .chip {
+    border: 1px solid var(--rule-strong);
+    border-radius: 2px;
+    padding: .24rem .5rem;
+    color: var(--ink-2);
+    background: var(--surface);
+  }
+  .chip.ok { border-color: var(--good); color: var(--good); }
+
+  /* -------------------------------------------------------------- rail */
+  .rail { display: none; }
+  @media (min-width: 1080px) {
+    .rail { display: block; position: sticky; top: 2rem; align-self: start; padding-top: .3rem; }
+    .rail p {
+      font-family: var(--f-mono); font-size: .66rem; letter-spacing: .13em;
+      text-transform: uppercase; color: var(--ink-3); margin: 0 0 .8rem;
+    }
+    .rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .42rem; }
+    .rail a {
+      font-family: var(--f-head); font-size: .82rem; line-height: 1.3;
+      color: var(--ink-3); text-decoration: none;
+      border-left: 2px solid var(--rule); padding-left: .7rem; display: block;
+    }
+    .rail a:hover, .rail a:focus-visible { color: var(--accent); border-left-color: var(--accent); }
+  }
+
+  /* -------------------------------------------------------------- body */
+  .body { display: flex; flex-direction: column; gap: 3.1rem; }
+  section { scroll-margin-top: 1.5rem; }
+
+  h2 {
+    font-family: var(--f-head);
+    font-weight: 600;
+    font-size: 1.45rem;
+    letter-spacing: -.015em;
+    line-height: 1.2;
+    margin: 0 0 .3rem;
+    text-wrap: balance;
+  }
+
+  .sec-note {
+    font-family: var(--f-mono);
+    font-size: .7rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    margin: 0 0 1.3rem;
+    padding-bottom: .85rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  h3 {
+    font-family: var(--f-head);
+    font-weight: 600;
+    font-size: 1.02rem;
+    letter-spacing: -.005em;
+    margin: 1.8rem 0 .45rem;
+  }
+
+  p { margin: 0 0 1rem; max-width: var(--measure); }
+  section > p:last-child { margin-bottom: 0; }
+  ul, ol { max-width: var(--measure); padding-left: 1.2rem; margin: 0 0 1rem; }
+  li { margin-bottom: .42rem; }
+  li::marker { color: var(--ink-3); }
+
+  strong { font-weight: 600; color: var(--ink); }
+  a { color: var(--accent); }
+
+  code {
+    font-family: var(--f-mono);
+    font-size: .845em;
+    background: var(--surface-alt);
+    border: 1px solid var(--rule);
+    border-radius: 2px;
+    padding: .06em .32em;
+    color: var(--ink);
+  }
+
+  pre {
+    font-family: var(--f-mono);
+    font-size: .78rem;
+    line-height: 1.6;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent);
+    border-radius: 3px;
+    padding: 1rem 1.1rem;
+    overflow-x: auto;
+    margin: 0 0 1rem;
+    color: var(--ink-2);
+  }
+  pre code { background: none; border: 0; padding: 0; font-size: inherit; color: inherit; }
+  pre b { color: var(--ink); font-weight: 500; }
+
+  /* ------------------------------------------------------------ tables */
+  .tw { overflow-x: auto; margin: 0 0 1rem; border: 1px solid var(--rule); border-radius: 3px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-family: var(--f-head); font-size: .82rem; }
+  th, td { text-align: left; padding: .6rem .8rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  thead th {
+    font-family: var(--f-mono); font-size: .66rem; font-weight: 500;
+    letter-spacing: .09em; text-transform: uppercase; color: var(--ink-3);
+    background: var(--surface-alt); border-bottom: 1px solid var(--rule-strong); white-space: nowrap;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--f-mono); font-size: .78rem; white-space: nowrap; }
+  td code { font-size: .8em; }
+
+  .tier { font-family: var(--f-mono); font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .tier.b { color: var(--bronze); }
+  .tier.s { color: var(--silver); }
+  .tier.g { color: var(--gold); }
+
+  .ok  { color: var(--good); font-weight: 600; }
+  .bad { color: var(--bad);  font-weight: 600; }
+
+  /* ----------------------------------------------------------- diagram */
+  .diagram-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 3px; background: var(--surface); padding: 1.6rem 1.4rem 1.3rem; }
+  .flow { display: flex; align-items: stretch; gap: 0; min-width: 900px; }
+
+  .stage { flex: 1 1 0; display: flex; flex-direction: column; gap: .5rem; padding: 0 .45rem; }
+  .stage-label {
+    font-family: var(--f-mono); font-size: .63rem; letter-spacing: .11em;
+    text-transform: uppercase; color: var(--ink-3); padding-bottom: .45rem;
+    border-bottom: 2px solid var(--rule);
+  }
+  .stage.b  .stage-label { border-bottom-color: var(--bronze); color: var(--bronze); }
+  .stage.s  .stage-label { border-bottom-color: var(--silver); color: var(--silver); }
+  .stage.g  .stage-label { border-bottom-color: var(--gold);   color: var(--gold); }
+  .stage.io .stage-label { border-bottom-color: var(--accent); color: var(--accent); }
+
+  .node {
+    font-family: var(--f-head); font-size: .755rem; line-height: 1.35;
+    background: var(--surface-alt); border: 1px solid var(--rule);
+    border-radius: 3px; padding: .42rem .55rem; color: var(--ink-2);
+  }
+  .node b { display: block; color: var(--ink); font-weight: 600; font-size: .79rem; }
+  .node span { font-family: var(--f-mono); font-size: .64rem; color: var(--ink-3); }
+
+  .arrow { flex: 0 0 22px; display: grid; place-items: center; color: var(--rule-strong); font-size: 1.1rem; padding-top: 2.2rem; }
+
+  .orchestration {
+    margin-top: 1.1rem; min-width: 900px;
+    border: 1px dashed var(--accent); border-radius: 3px;
+    background: var(--accent-soft);
+    padding: .55rem .8rem;
+    font-family: var(--f-mono); font-size: .68rem; color: var(--ink-2);
+    display: flex; justify-content: space-between; gap: 1rem;
+  }
+  .orchestration b { color: var(--accent); font-weight: 600; }
+
+  /* -------------------------------------------------------------- misc */
+  .callout {
+    background: var(--surface); border: 1px solid var(--rule);
+    border-left: 3px solid var(--accent); border-radius: 3px;
+    padding: .95rem 1.15rem; margin: 0 0 1rem; max-width: var(--measure);
+  }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout .k {
+    font-family: var(--f-mono); font-size: .66rem; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--accent); display: block; margin-bottom: .35rem;
+  }
+
+  .phases { list-style: none; padding: 0; margin: 0; max-width: 100%; display: flex; flex-direction: column; gap: 0; }
+  .phase { display: grid; grid-template-columns: 3.1rem minmax(0, 1fr); gap: 1rem; padding: 1.05rem 0; border-top: 1px solid var(--rule); }
+  .phase:last-child { border-bottom: 1px solid var(--rule); }
+  .phase-n {
+    font-family: var(--f-mono); font-size: 1.3rem; font-weight: 600;
+    color: var(--rule-strong); line-height: 1; padding-top: .1rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .phase h3 { margin: 0 0 .3rem; font-size: .98rem; }
+  .phase p { font-size: .93rem; margin: 0 0 .45rem; }
+  .phase .done {
+    font-family: var(--f-mono); font-size: .7rem; color: var(--ink-3);
+    display: block; max-width: var(--measure);
+  }
+  .phase .done b { color: var(--ink-2); font-weight: 500; }
+
+  footer {
+    margin-top: 3.5rem; padding-top: 1.3rem; border-top: 1px solid var(--rule);
+    font-family: var(--f-mono); font-size: .7rem; color: var(--ink-3);
+    max-width: var(--measure);
+  }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+
+<div class="page">
+
+  <nav class="rail" aria-label="Contents">
+    <p>Contents</p>
+    <ol>
+      <li><a href="#scope">Scope</a></li>
+      <li><a href="#arch">Architecture</a></li>
+      <li><a href="#tables">Table spec</a></li>
+      <li><a href="#band">The band rule</a></li>
+      <li><a href="#sched">Orchestration</a></li>
+      <li><a href="#dash">Dashboard</a></li>
+      <li><a href="#decisions">Decisions</a></li>
+      <li><a href="#build">Build sequence</a></li>
+      <li><a href="#cost">Cost &amp; scale</a></li>
+      <li><a href="#risks">Risks</a></li>
+      <li><a href="#verify">Verification</a></li>
+    </ol>
+  </nav>
+
+  <header class="masthead">
+    <p class="eyebrow">Proof of concept · Databricks · Delta Lake</p>
+    <h1>Alpaca Medallion Pipeline</h1>
+    <p class="standfirst">
+      Hourly snapshots of an Alpaca paper trading account, landed on a Unity Catalog volume,
+      refined bronze&nbsp;→&nbsp;silver&nbsp;→&nbsp;gold by a Lakeflow declarative pipeline,
+      scheduled by a Workflow, and read by an AI/BI dashboard that reproduces the weekly
+      summary and allocation-vs-target cards.
+    </p>
+    <div class="meta">
+      <span class="chip">PySpark · Lakeflow</span>
+      <span class="chip">5 gold tables</span>
+      <span class="chip">2 scheduled Workflows</span>
+      <span class="chip ok">13/13 tests passing</span>
+      <span class="chip">Paper account · not advice</span>
+    </div>
+  </header>
+
+  <main class="body">
+
+    <!-- ============================================================ -->
+    <section id="scope">
+      <h2>What this builds</h2>
+      <p class="sec-note">Scope, and the two things it has to get right</p>
+
+      <p>
+        The account is small and the data is tiny — ten holdings, one snapshot an hour. That
+        makes it an unusually honest POC: nothing here is load-bearing on scale, so every
+        design choice has to justify itself on <em>correctness and operability</em> instead.
+        The pipeline exists to answer two questions reliably, forever, without anyone opening
+        a broker app.
+      </p>
+
+      <h3>Question 1 — where does the account stand this week?</h3>
+      <p>
+        Closing equity, the change against last week in dollars and percent, the change since
+        the account was funded, the invested/cash split, and how many holdings finished the
+        week inside their target band. That is the summary card.
+      </p>
+
+      <h3>Question 2 — what has drifted, and by how much?</h3>
+      <p>
+        Every position's current weight against its target, the band around that target, and
+        the gap in percentage points. Critically, <strong>a target with no position must still
+        appear</strong>. A holding that has fallen to zero is the single most important row on
+        the chart, and the naive inner join is exactly what makes it disappear.
+      </p>
+
+      <div class="callout">
+        <span class="k">Non-goal</span>
+        <p>
+          This does not place trades, size positions, or recommend rebalances. It observes and
+          records. Anything that writes back to the broker is a different project with a
+          different risk profile.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="arch">
+      <h2>Architecture</h2>
+      <p class="sec-note">One ingest task, one pipeline, one dashboard</p>
+
+      <div class="diagram-wrap">
+        <div class="flow">
+          <div class="stage io">
+            <div class="stage-label">Source</div>
+            <div class="node"><b>Alpaca REST</b><span>paper-api · data-api</span></div>
+            <div class="node"><b>/v2/account</b><span>equity, cash, mkt value</span></div>
+            <div class="node"><b>/v2/positions</b><span>qty, price, basis</span></div>
+            <div class="node"><b>/v2/orders</b><span>closed, 3d overlap</span></div>
+            <div class="node"><b>bars</b><span>1Hour OHLCV</span></div>
+          </div>
+
+          <div class="arrow" aria-hidden="true">→</div>
+
+          <div class="stage io">
+            <div class="stage-label">Landing</div>
+            <div class="node"><b>UC Volume</b><span>NDJSON, append-only</span></div>
+            <div class="node"><span>alpaca/&lt;dataset&gt;/<br>dt=YYYY-MM-DD/&lt;ts&gt;.json</span></div>
+            <div class="node"><span>one file per dataset<br>per run · never mutated</span></div>
+          </div>
+
+          <div class="arrow" aria-hidden="true">→</div>
+
+          <div class="stage b">
+            <div class="stage-label">Bronze</div>
+            <div class="node"><b>bronze_account</b><span>streaming · Auto Loader</span></div>
+            <div class="node"><b>bronze_positions</b><span>streaming · Auto Loader</span></div>
+            <div class="node"><b>bronze_orders</b><span>streaming · Auto Loader</span></div>
+            <div class="node"><b>bronze_bars</b><span>streaming · Auto Loader</span></div>
+            <div class="node"><span>all columns STRING<br>+ file &amp; ingest metadata</span></div>
+          </div>
+
+          <div class="arrow" aria-hidden="true">→</div>
+
+          <div class="stage s">
+            <div class="stage-label">Silver</div>
+            <div class="node"><b>silver_account</b><span>typed · deduped</span></div>
+            <div class="node"><b>silver_positions</b><span>typed · deduped</span></div>
+            <div class="node"><b>silver_orders</b><span>filled only</span></div>
+            <div class="node"><b>silver_bars</b><span>1 row per bar</span></div>
+            <div class="node"><b>silver_target_weights</b><span>policy + derived bands</span></div>
+          </div>
+
+          <div class="arrow" aria-hidden="true">→</div>
+
+          <div class="stage g">
+            <div class="stage-label">Gold</div>
+            <div class="node"><b>gold_portfolio_hourly</b><span>the equity curve</span></div>
+            <div class="node"><b>gold_allocation</b><span>weight vs target vs band</span></div>
+            <div class="node"><b>gold_allocation_latest</b><span>newest snapshot</span></div>
+            <div class="node"><b>gold_realized_pnl</b><span>per sell fill</span></div>
+            <div class="node"><b>gold_weekly_summary</b><span>the card</span></div>
+          </div>
+
+          <div class="arrow" aria-hidden="true">→</div>
+
+          <div class="stage io">
+            <div class="stage-label">Serving</div>
+            <div class="node"><b>AI/BI dashboard</b><span>2 pages · 11 widgets</span></div>
+            <div class="node"><span>Weekly Summary<br>Allocation vs Target</span></div>
+          </div>
+        </div>
+
+        <div class="orchestration">
+          <span><b>Workflow · hourly at :07 ET</b> — ingest_alpaca → build_medallion → verify_gold</span>
+          <span><b>Workflow · Fri 16:30 ET</b> — final_snapshot → build_medallion → refresh_dashboard</span>
+        </div>
+      </div>
+
+      <h3>Why a landing zone at all</h3>
+      <p>
+        The ingest task is deliberately dumb: it writes what Alpaca said, when it said it, and
+        stops. No reshaping, no joins, no business rules. Everything downstream is therefore
+        replayable from files — if a transform turns out to be wrong in week 20, weeks 1–19 can
+        be rebuilt exactly, because the raw truth was never discarded. A pipeline that parses
+        on the way in has no such recovery.
+      </p>
+
+      <h3>Where the logic actually lives</h3>
+      <p>
+        Lakeflow decorators only work inside a running pipeline, so any business rule written
+        directly in a pipeline module can never be unit-tested. Instead every transformation is
+        a plain <code>DataFrame&nbsp;→&nbsp;DataFrame</code> function in
+        <code>src/common/transforms.py</code>, and the pipeline modules are thin wrappers that
+        add a decorator and name a source:
+      </p>
+      <pre><code>@dp.materialized_view(name="gold_allocation")
+@dp.expect("weight_in_range", "weight_pct BETWEEN 0 AND 100")
+def gold_allocation():
+    return <b>tr.gold_allocation</b>(
+        spark.read.table("silver_positions"),
+        spark.read.table("silver_account"),
+        spark.read.table("silver_target_weights"),
+    )</code></pre>
+      <p>
+        The same <code>tr.gold_allocation</code> runs in <code>local/run_local.py</code> against
+        Parquet on a laptop. What you verify locally is byte-for-byte the code that runs in the
+        cloud — not a reimplementation of it.
+      </p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="tables">
+      <h2>Table specification</h2>
+      <p class="sec-note">Grain, materialization, and the quality gate at each layer</p>
+
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Layer</th><th>Table</th><th>Grain</th><th>Type</th><th>Quality gate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="tier b">Bronze</span></td>
+              <td><code>bronze_account</code></td>
+              <td>1 row per snapshot</td>
+              <td>Streaming table</td>
+              <td><code>drop</code> if <code>snapshot_ts</code> or <code>equity</code> is null</td>
+            </tr>
+            <tr>
+              <td><span class="tier b">Bronze</span></td>
+              <td><code>bronze_positions</code></td>
+              <td>snapshot × symbol</td>
+              <td>Streaming table</td>
+              <td><code>drop</code> if <code>symbol</code> is null</td>
+            </tr>
+            <tr>
+              <td><span class="tier b">Bronze</span></td>
+              <td><code>bronze_orders</code></td>
+              <td>append, with overlap</td>
+              <td>Streaming table</td>
+              <td><code>drop</code> if <code>id</code> is null</td>
+            </tr>
+            <tr>
+              <td><span class="tier b">Bronze</span></td>
+              <td><code>bronze_bars</code></td>
+              <td>symbol × bar_ts</td>
+              <td>Streaming table</td>
+              <td><code>drop</code> if <code>bar_ts</code> or <code>symbol</code> is null</td>
+            </tr>
+            <tr>
+              <td><span class="tier s">Silver</span></td>
+              <td><code>silver_account</code></td>
+              <td>1 row per snapshot</td>
+              <td>Materialized view</td>
+              <td><span class="bad">fail</span> if <code>equity &lt;= 0</code>; warn if snapshot &gt; 3 days old</td>
+            </tr>
+            <tr>
+              <td><span class="tier s">Silver</span></td>
+              <td><code>silver_positions</code></td>
+              <td>snapshot × symbol</td>
+              <td>Materialized view</td>
+              <td><code>drop</code> if <code>qty = 0</code>, price ≤ 0, or market value null</td>
+            </tr>
+            <tr>
+              <td><span class="tier s">Silver</span></td>
+              <td><code>silver_orders</code></td>
+              <td>1 row per order_id</td>
+              <td>Materialized view</td>
+              <td>filled only; <code>drop</code> if qty ≤ 0 or no fill price</td>
+            </tr>
+            <tr>
+              <td><span class="tier s">Silver</span></td>
+              <td><code>silver_bars</code></td>
+              <td>symbol × timeframe × bar_ts</td>
+              <td>Materialized view</td>
+              <td><code>drop</code> if <code>high &lt; low</code> or <code>close ≤ 0</code></td>
+            </tr>
+            <tr>
+              <td><span class="tier s">Silver</span></td>
+              <td><code>silver_target_weights</code></td>
+              <td>1 row per policy symbol</td>
+              <td>Materialized view</td>
+              <td><span class="bad">fail</span> if any target outside 0–100</td>
+            </tr>
+            <tr>
+              <td><span class="tier g">Gold</span></td>
+              <td><code>gold_portfolio_hourly</code></td>
+              <td>1 row per snapshot</td>
+              <td>Materialized view</td>
+              <td><span class="bad">fail</span> if equity ≤ 0; warn if invested+cash ∉ 95–105</td>
+            </tr>
+            <tr>
+              <td><span class="tier g">Gold</span></td>
+              <td><code>gold_allocation</code></td>
+              <td>snapshot × policy symbol</td>
+              <td>Materialized view</td>
+              <td>warn if weight outside 0–100; <code>drop</code> if equity ≤ 0</td>
+            </tr>
+            <tr>
+              <td><span class="tier g">Gold</span></td>
+              <td><code>gold_allocation_latest</code></td>
+              <td>newest snapshot only</td>
+              <td>Materialized view</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td><span class="tier g">Gold</span></td>
+              <td><code>gold_realized_pnl</code></td>
+              <td>1 row per sell fill</td>
+              <td>Materialized view</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td><span class="tier g">Gold</span></td>
+              <td><code>gold_weekly_summary</code></td>
+              <td>1 row per trading week</td>
+              <td>Materialized view</td>
+              <td>warn if <code>in_band_count &gt; target_count</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>The three tiers of expectation, used deliberately</h3>
+      <ul>
+        <li><code>@dp.expect</code> — record it, keep the row. For things that are suspicious but survivable: a stale snapshot, a weight slightly out of range.</li>
+        <li><code>@dp.expect_or_drop</code> — the row is unusable, the run is fine. A position with a zero price contributes nothing but noise.</li>
+        <li><code>@dp.expect_or_fail</code> — stop, a human must look. Equity at or below zero on a funded paper account is not a data quirk; it means the pipeline is reading the wrong thing.</li>
+      </ul>
+      <p>
+        The temptation is to make everything <code>expect_or_drop</code> because nothing ever
+        breaks that way. That is precisely the failure this avoids: a pipeline that drops its
+        way to an empty, green, silently wrong table.
+      </p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="band">
+      <h2>The band rule</h2>
+      <p class="sec-note">Derived from the policy, never typed in</p>
+
+      <p>
+        A holding is <strong>in band</strong> when it sits within
+        <code>max(min_band_pp, band_rel × target_pct)</code> of its target weight. With the
+        POC defaults — a 1.25pp floor and a 15% relative component — that produces:
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead>
+            <tr><th class="num">Target</th><th class="num">Band</th><th class="num">Floor</th><th class="num">Ceiling</th><th>Rationale</th></tr>
+          </thead>
+          <tbody>
+            <tr><td class="num">5%</td><td class="num">±1.25pp</td><td class="num">3.75%</td><td class="num">6.25%</td><td>Floor binds — a fixed band keeps small satellites from thrashing</td></tr>
+            <tr><td class="num">10%</td><td class="num">±1.50pp</td><td class="num">8.50%</td><td class="num">11.50%</td><td>Relative component takes over</td></tr>
+            <tr><td class="num">25%</td><td class="num">±3.75pp</td><td class="num">21.25%</td><td class="num">28.75%</td><td>Core positions get proportional room</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Both constants live in <code>conf/targets.json</code>; floors and ceilings are computed
+        in <code>silver_target_weights</code>. Change a target and its band moves with it. There
+        is no way to leave a stale floor sitting next to a revised target, which is the usual
+        way a rebalancing rule quietly stops meaning what it says.
+      </p>
+
+      <div class="callout">
+        <span class="k">Why this shape</span>
+        <p>
+          A purely relative band (±15% of target) gives a 5% satellite only ±0.75pp — tight
+          enough that ordinary daily noise trips it constantly, and an alert that fires every
+          day is an alert nobody reads. A purely absolute band (±1.25pp everywhere) lets a 25%
+          core drift 5% relative before anyone notices. Taking the max of the two gives each
+          sleeve the tolerance its size actually warrants.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="sched">
+      <h2>Orchestration</h2>
+      <p class="sec-note">Two Workflows, three tasks, and one gate that earns its place</p>
+
+      <h3>Hourly refresh — <code>0 7 * * * ?</code>, America/New_York</h3>
+      <p>
+        Runs at seven minutes past, not on the hour. Alpaca's bar for the hour just ended is
+        not always published on the minute; starting a few minutes late costs nothing, while
+        starting early costs a bar. <code>max_concurrent_runs: 1</code> is not a performance
+        setting — two overlapping runs would land duplicate <code>snapshot_ts</code> values and
+        race the Auto Loader checkpoint.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>#</th><th>Task</th><th>Does</th><th>On failure</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="num">1</td><td><code>ingest_alpaca</code></td>
+              <td>Four REST calls → NDJSON on the volume</td>
+              <td>3 retries, 60s apart — the network is the flaky part</td>
+            </tr>
+            <tr>
+              <td class="num">2</td><td><code>build_medallion</code></td>
+              <td>Triggers the Lakeflow pipeline, incremental</td>
+              <td>Pipeline alerts on update &amp; flow failure</td>
+            </tr>
+            <tr>
+              <td class="num">3</td><td><code>verify_gold</code></td>
+              <td>Asserts gold actually advanced</td>
+              <td>Fails the run — see below</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Why the third task exists</h3>
+      <p>
+        A pipeline update can finish green while writing zero rows: the source had nothing new,
+        an expectation dropped everything, a checkpoint got reset. The dashboard then shows
+        last week's numbers under today's date, which is strictly worse than an obvious outage
+        — nobody investigates a page that looks fine. <code>verify_gold</code> turns that
+        silent case into a red run by checking three things: the newest snapshot is under 90
+        minutes old, it has at least one row per policy target, and the weights sum to
+        something plausible.
+      </p>
+
+      <h3>Weekly summary — <code>0 30 16 ? * FRI</code></h3>
+      <p>
+        The gold tables already hold every week, so this job is not computing anything new. It
+        exists to guarantee the Friday-close snapshot is taken <em>after</em> the market has
+        actually closed, and to re-render the dashboard once a week for the weekly post.
+      </p>
+
+      <h3>Environments</h3>
+      <p>
+        The bundle ships <code>dev</code> and <code>prod</code> targets. In <code>dev</code>
+        both schedules deploy <strong>paused</strong> — a deploy should never start calling a
+        broker API on its own — and the pipeline runs in development mode so the cluster stays
+        warm between iterations. Credentials come from a Databricks secret scope; no key ever
+        appears in a notebook, the job JSON, or a log line.
+      </p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="dash">
+      <h2>Dashboard</h2>
+      <p class="sec-note">Two pages, five datasets, deployed as code</p>
+
+      <p>
+        The dashboard is an AI/BI dashboard defined in
+        <code>dashboards/paper_account_summary.lvdash.json</code> and deployed by the bundle,
+        so it versions with the pipeline that feeds it. Its datasets query gold tables
+        unqualified, which lets the same file deploy against the dev and prod catalogs
+        unchanged.
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Page</th><th>Widget</th><th>Reads</th></tr></thead>
+          <tbody>
+            <tr><td>Weekly Summary</td><td>Equity · WoW · Since Day 0 counters</td><td><code>gold_weekly_summary</code>, newest week</td></tr>
+            <tr><td>Weekly Summary</td><td>Invested % · Cash % · band coverage</td><td><code>gold_weekly_summary</code></td></tr>
+            <tr><td>Weekly Summary</td><td>Equity curve, 90 days hourly</td><td><code>gold_portfolio_hourly</code></td></tr>
+            <tr><td>Weekly Summary</td><td>Week-over-week change bars</td><td><code>gold_weekly_summary</code>, full history</td></tr>
+            <tr><td>Allocation</td><td>Current vs target, grouped bars</td><td><code>gold_allocation_latest</code></td></tr>
+            <tr><td>Allocation</td><td>Drift from target, coloured by band status</td><td><code>gold_allocation_latest</code></td></tr>
+            <tr><td>Allocation</td><td>Holdings detail table</td><td><code>gold_allocation_latest</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Band status carries a reserved status palette — green for in band, red for underweight,
+        amber for overweight — and always ships beside its text label, so state never depends
+        on colour alone. Drift is shown as its own diverging bar rather than left for the
+        reader to subtract two bar lengths by eye; the grouped current-vs-target chart answers
+        "how big is this position", and the drift chart answers "what needs attention", which
+        are different questions.
+      </p>
+
+      <div class="callout">
+        <span class="k">Caveat</span>
+        <p>
+          The AI/BI serialization format is not fully published. Treat the checked-in
+          <code>.lvdash.json</code> as a working starting point: deploy it, adjust in the UI,
+          then re-export over the file so the bundle stays authoritative.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="decisions">
+      <h2>Decisions worth arguing with</h2>
+      <p class="sec-note">Four calls that could reasonably have gone the other way</p>
+
+      <h3>Silver as materialized views, not streaming tables</h3>
+      <p>
+        De-duplication ("latest write per key wins") needs to see the whole key group. In a
+        stream that means watermarks and state stores — a lot of machinery for ten rows an
+        hour, and a class of bug that only shows up under late data. A full silver recompute
+        at this volume costs seconds. If the account ever grows past that, the swap to
+        <code>@dp.table</code> with <code>dropDuplicatesWithinWatermark</code> is contained,
+        because the transform functions themselves do not move.
+      </p>
+
+      <h3>Realized PnL on average cost, not FIFO lots</h3>
+      <p>
+        Each sell is matched to the <code>avg_entry_price</code> recorded in the position
+        snapshot immediately before the fill — exactly the basis Alpaca itself was carrying at
+        that moment. This is correct for a paper account and needs no separate lot ledger. It
+        is <em>not</em> tax-accurate, and if that ever matters this is the piece to replace.
+      </p>
+
+      <h3>Numbers kept as DECIMAL, not DOUBLE</h3>
+      <p>
+        Alpaca returns every number as a JSON string. Casting money to
+        <code>DECIMAL(20,6)</code> rather than <code>DOUBLE</code> means weights sum cleanly
+        and equity never drifts by cents across a thirteen-week window. The cost is a little
+        ceremony at every cast; the benefit is that the summary card's arithmetic is exact.
+      </p>
+
+      <h3>Bronze keeps everything as STRING</h3>
+      <p>
+        Bronze is not the place to argue with the source. Auto Loader runs with
+        <code>inferColumnTypes=false</code>, so a field Alpaca changes the shape of lands
+        safely and fails loudly in silver — where an expectation can catch it — instead of
+        poisoning ingest and stalling the stream.
+      </p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="build">
+      <h2>Build sequence</h2>
+      <p class="sec-note">Six phases · each one ends in something demonstrable</p>
+
+      <ol class="phases">
+        <li class="phase">
+          <div class="phase-n">01</div>
+          <div>
+            <h3>Local loop first — no cloud account needed</h3>
+            <p>
+              Generate Alpaca-shaped mock data, run the medallion on plain PySpark, and get the
+              gold tables reproducing the reference cards. This is deliberately step one: every
+              logic bug found here costs seconds instead of a cloud round-trip.
+            </p>
+            <span class="done"><b>Done when:</b> <code>python local/run_local.py --generate --show</code> prints the two cards and <code>pytest tests/ -q</code> is green.</span>
+          </div>
+        </li>
+        <li class="phase">
+          <div class="phase-n">02</div>
+          <div>
+            <h3>Workspace groundwork</h3>
+            <p>
+              Create the catalog, schema and landing volume. Create the secret scope and load
+              the Alpaca paper key pair. Note the SQL warehouse id. Nothing is deployed yet.
+            </p>
+            <span class="done"><b>Done when:</b> <code>databricks secrets list-secrets alpaca</code> shows both keys and the volume path resolves.</span>
+          </div>
+        </li>
+        <li class="phase">
+          <div class="phase-n">03</div>
+          <div>
+            <h3>Ingest against the real API</h3>
+            <p>
+              Deploy the bundle to <code>dev</code> and run <code>ingest_alpaca</code> alone.
+              Confirm four files land with the expected shape. This is the step where the
+              real API disagrees with the mock, and it is much easier to see with nothing
+              downstream of it.
+            </p>
+            <span class="done"><b>Done when:</b> one run produces account, positions, orders and bars files on the volume, and re-running adds files rather than replacing them.</span>
+          </div>
+        </li>
+        <li class="phase">
+          <div class="phase-n">04</div>
+          <div>
+            <h3>Pipeline up, one layer at a time</h3>
+            <p>
+              Bronze first — confirm Auto Loader picks up the files and the schema location
+              behaves across a re-run. Then silver, watching the expectation counters on the
+              pipeline graph. Then gold. Let a few hourly runs accumulate before trusting the
+              week-over-week columns, which need more than one snapshot to say anything.
+            </p>
+            <span class="done"><b>Done when:</b> a full update is green, expectation drop counts are zero or explained, and <code>gold_allocation_latest</code> has one row per policy target.</span>
+          </div>
+        </li>
+        <li class="phase">
+          <div class="phase-n">05</div>
+          <div>
+            <h3>Dashboard, then adjust in the UI</h3>
+            <p>
+              Deploy the dashboard resource, open it, fix what the serialization got wrong, and
+              re-export over the checked-in file so the bundle stays the source of truth.
+            </p>
+            <span class="done"><b>Done when:</b> both pages render against live gold data and the re-exported JSON is committed.</span>
+          </div>
+        </li>
+        <li class="phase">
+          <div class="phase-n">06</div>
+          <div>
+            <h3>Unpause, then break it on purpose</h3>
+            <p>
+              Turn on the schedules. Then prove the alerting works: revoke the secret and
+              confirm the run fails and mails; point the pipeline at an empty volume and
+              confirm <code>verify_gold</code> goes red rather than green. An untested alarm is
+              not an alarm.
+            </p>
+            <span class="done"><b>Done when:</b> both induced failures produce a failed run and an email, and the schedule has survived a full weekend unattended.</span>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="cost">
+      <h2>Cost and scale</h2>
+      <p class="sec-note">Order-of-magnitude, not a quote</p>
+
+      <p>
+        The data is trivial — roughly 11 rows per hourly snapshot across account and positions,
+        plus a handful of bars. That is on the order of <strong>100k rows a year</strong>, well
+        under a gigabyte. Cost here is entirely about <em>how often compute wakes up</em>, not
+        how much it processes.
+      </p>
+
+      <ul>
+        <li><strong>Ingest task</strong> — seconds of serverless compute, 24× a day. Effectively rounding error, but it is 24 cold starts a day, which is the dominant term.</li>
+        <li><strong>Pipeline update</strong> — a full silver+gold recompute on this volume is seconds. Serverless pipeline compute billed per update.</li>
+        <li><strong>Dashboard</strong> — a serverless SQL warehouse with a short auto-stop. Configure auto-stop aggressively; an idle warehouse left running will cost more than the entire pipeline.</li>
+      </ul>
+
+      <p>
+        The obvious lever if this ever needs trimming: drop to snapshots only during market
+        hours plus one overnight crypto check, which cuts runs per weekday from 24 to about 8
+        without losing anything the dashboard shows.
+      </p>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="risks">
+      <h2>What could bite</h2>
+      <p class="sec-note">Known sharp edges, with the mitigation already in place</p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Risk</th><th>Why it happens</th><th>Mitigation</th></tr></thead>
+          <tbody>
+            <tr>
+              <td>Silent staleness</td>
+              <td>Green pipeline, zero rows written</td>
+              <td><code>verify_gold</code> fails the run on a snapshot older than 90 minutes</td>
+            </tr>
+            <tr>
+              <td>Zero-weight target vanishes</td>
+              <td>Inner join between positions and targets</td>
+              <td>Grain is snapshot × target universe, LEFT JOINed to positions; a test asserts MU appears at 0%</td>
+            </tr>
+            <tr>
+              <td>Duplicate snapshots</td>
+              <td>Retry, or two overlapping runs</td>
+              <td>Append-only landing + latest-write-wins dedup in silver + <code>max_concurrent_runs: 1</code></td>
+            </tr>
+            <tr>
+              <td>Alpaca schema drift</td>
+              <td>New or renamed field</td>
+              <td>Bronze all-STRING with <code>addNewColumns</code> evolution; failure surfaces in silver as an expectation, not an ingest stall</td>
+            </tr>
+            <tr>
+              <td>Rate limiting</td>
+              <td>Retry storm against the broker</td>
+              <td>Client honours 429 with exponential backoff; hourly cadence is far under any published limit</td>
+            </tr>
+            <tr>
+              <td>Free-tier market data</td>
+              <td>IEX feed is thinner than SIP</td>
+              <td>Feed is a parameter; bars are decorative here — every card figure comes from <code>/v2/account</code> and <code>/v2/positions</code></td>
+            </tr>
+            <tr>
+              <td>Expectations are Databricks-only</td>
+              <td>OSS <code>pyspark.pipelines</code> has the table decorators, not <code>@dp.expect*</code></td>
+              <td>Pipeline modules target Databricks; the local runner bypasses them and exercises <code>transforms.py</code> directly</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <section id="verify">
+      <h2>Verification</h2>
+      <p class="sec-note">Already run — the scaffold executes end to end today</p>
+
+      <p>
+        The mock generator is tuned so that week 13 lands on the exact figures from the
+        reference cards, which makes the local run a real assertion about the gold logic rather
+        than a smoke test. Running it produces:
+      </p>
+
+      <div class="tw">
+        <table>
+          <thead><tr><th>Metric</th><th class="num">Card</th><th class="num">Pipeline output</th><th>Match</th></tr></thead>
+          <tbody>
+            <tr><td>Equity</td><td class="num">$102,809</td><td class="num">102,809.00</td><td class="ok">✓</td></tr>
+            <tr><td>Week over week</td><td class="num">−$460 (−0.45%)</td><td class="num">−460.00 (−0.4454%)</td><td class="ok">✓</td></tr>
+            <tr><td>Since Day 0</td><td class="num">+$2,809 (+2.8%)</td><td class="num">+2,809.00 (+2.809%)</td><td class="ok">✓</td></tr>
+            <tr><td>Invested / cash</td><td class="num">66% / 34%</td><td class="num">66.50% / 33.50%</td><td class="ok">✓</td></tr>
+            <tr><td>In band</td><td class="num">5 of 10 (was 7)</td><td class="num">5 of 10 (prev 7)</td><td class="ok">✓</td></tr>
+            <tr><td>Out of band</td><td class="num">TQQQ MU VOO QQQ ISRG</td><td class="num">TQQQ MU VOO QQQ ISRG</td><td class="ok">✓</td></tr>
+            <tr><td>Drift, all ten</td><td class="num">−9.3 −5.0 −4.5 −4.2 −2.0 −1.1 −1.0 −1.0 −0.6 +0.2</td><td class="num">identical to 2dp</td><td class="ok">✓</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <pre><code>$ python local/run_local.py --generate --show
+[bronze] account: 65 · positions: 585 · orders: 2 · bars: 650
+[silver] silver_target_weights: 10 rows
+[gold]   gold_weekly_summary: 13 rows
+
+$ pytest tests/ -q
+<b>13 passed in 33.06s</b></code></pre>
+
+      <p>
+        Thirteen tests pin the numbers above, plus the structural properties that are easy to
+        regress: that <code>gold_allocation</code> is unique on (snapshot, symbol), that band
+        widths are derived rather than hard-coded, that a zero-weight target still produces a
+        row, that since-inception is measured from Day 0 and not from week 1's close, and that
+        a buy order realizes nothing.
+      </p>
+    </section>
+
+    <footer>
+      Alpaca paper account · not real money · personal record, not advice.<br>
+      Scaffold verified on PySpark 4.2 / Java 21. Lakeflow syntax uses
+      <code>from pyspark import pipelines as dp</code> — the <code>dlt</code> module still
+      works but is the legacy name.
+    </footer>
+
+  </main>
+</div>

@@ -1,0 +1,21 @@
+{
+  "_comment": "Target allocation policy for the paper account. Bands are derived, not stored: band_pp = max(min_band_pp, band_rel * target_pct). A holding is 'in band' when |weight_pct - target_pct| <= band_pp. With the defaults below a 5% target gets a +/-1.25pp band, a 10% target +/-1.50pp, and a 25% target +/-3.75pp.",
+  "policy": {
+    "version": "2026-08-01",
+    "min_band_pp": 1.25,
+    "band_rel": 0.15,
+    "cash_target_pct": 34.0
+  },
+  "targets": [
+    { "symbol": "QQQ",   "target_pct": 25.0, "asset_class": "us_equity", "sleeve": "core"       },
+    { "symbol": "VOO",   "target_pct": 25.0, "asset_class": "us_equity", "sleeve": "core"       },
+    { "symbol": "TQQQ",  "target_pct": 10.0, "asset_class": "us_equity", "sleeve": "leveraged"  },
+    { "symbol": "MSFT",  "target_pct":  5.0, "asset_class": "us_equity", "sleeve": "satellite"  },
+    { "symbol": "AMZN",  "target_pct":  5.0, "asset_class": "us_equity", "sleeve": "satellite"  },
+    { "symbol": "GOOG",  "target_pct":  5.0, "asset_class": "us_equity", "sleeve": "satellite"  },
+    { "symbol": "BRK.B", "target_pct":  5.0, "asset_class": "us_equity", "sleeve": "satellite"  },
+    { "symbol": "ISRG",  "target_pct":  5.0, "asset_class": "us_equity", "sleeve": "satellite"  },
+    { "symbol": "MU",    "target_pct":  5.0, "asset_class": "us_equity", "sleeve": "satellite"  },
+    { "symbol": "BTCUSD","target_pct":  5.0, "asset_class": "crypto",    "sleeve": "alt",   "display_symbol": "BTC" }
+  ]
+}
